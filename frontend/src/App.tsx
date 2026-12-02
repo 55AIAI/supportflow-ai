@@ -3,9 +3,10 @@ import {Inbox as InboxIcon,BookOpen,Package,History,ShieldCheck,LogOut,Plus,Load
 import {api,previewMode} from './api';
 import type {Session,Org,Detail,Ticket,Order,Knowledge,Audit,Checks,Role} from './types';
 import {Inbox} from './Inbox';
+import {AnalyticsPage} from './Analytics';
 import {TicketView} from './TicketView';
 import {OrdersPage,AuditPage,ChecksPage,KnowledgePage,NewTicket,Modal} from './Pages';
-const nav=[['tickets','Обращения',InboxIcon],['knowledge','База знаний',BookOpen],['orders','Заказы',Package],['audit','История',History],['checks','Проверки',ShieldCheck]] as const;
+const nav=[['tickets','Обращения',InboxIcon],['analytics','Аналитика',History],['knowledge','База знаний',BookOpen],['orders','Заказы',Package],['audit','История',History],['checks','Проверки',ShieldCheck]] as const;
 export default function App(){
  const [session,setSession]=useState<Session|null>(null),[ready,setReady]=useState(false),[demoAvailable,setDemoAvailable]=useState(previewMode);
  const [orgId,setOrgId]=useState(''),[view,setView]=useState('tickets'),[selected,setSelected]=useState<string|null>(null),[mobileDetail,setMobileDetail]=useState(false);
@@ -50,7 +51,7 @@ export default function App(){
     approve={confirmed=>guarded(()=>api.approve(orgId,detail.proposal!.id,detail.proposal!.fingerprint,confirmed),'Заявка на возврат создана')}
     reject={()=>guarded(()=>api.reject(orgId,detail.proposal!.id),'Предложение отклонено')}
     reply={text=>act(()=>api.reply(orgId,detail.id,text),'Ответ сохранён в переписке').then(()=>{})}/>:<div className="empty detail-empty">{selected?'Загружаем обращение…':'Создайте первое обращение'}</div>}</>:
-    view==='orders'?<OrdersPage orders={orders}/>:view==='knowledge'?<KnowledgePage documents={documents} role={org?.role||'viewer'} busy={busy} save={body=>act(()=>api.saveKnowledge(orgId,body),'Правила обновлены').then(()=>{})}/>:view==='audit'?<AuditPage audit={history}/>:<ChecksPage checks={checks} busy={busy} refresh={()=>void guarded(async()=>setChecks(await api.checks(orgId)),'Проверки завершены',false)}/>}
+    view==='analytics'?<AnalyticsPage tickets={tickets} orgId={orgId}/>:view==='orders'?<OrdersPage orders={orders}/>:view==='knowledge'?<KnowledgePage documents={documents} role={org?.role||'viewer'} busy={busy} save={body=>act(()=>api.saveKnowledge(orgId,body),'Правила обновлены').then(()=>{})}/>:view==='audit'?<AuditPage audit={history}/>:<ChecksPage checks={checks} busy={busy} refresh={()=>void guarded(async()=>setChecks(await api.checks(orgId)),'Проверки завершены',false)}/>}
   </main>{newTicket&&<NewTicket orders={orders} busy={busy} close={()=>setNewTicket(false)} save={body=>act(async()=>{const ticket=await api.create(orgId,body);setSelected(ticket.id);setMobileDetail(true);setView('tickets');setNewTicket(false)},'Обращение создано').then(()=>{})}/>}
  {accountOpen&&<Modal title="Рабочее пространство" close={()=>setAccountOpen(false)}>
   <div className="account-settings">
