@@ -8,7 +8,38 @@ SQLAlchemy, PostgreSQL, Redis/Celery, React and TypeScript.
 
 **AI proposes. An operator reviews. The server validates and executes the exact action.**
 
-[Open the owner-only visual preview](https://supportflow-ai-demo-55aiai.nurtasmuhanbetov91.chatgpt.site)
+![SupportFlow AI desktop review](docs/screenshots/desktop-review.png)
+
+## Portfolio release v0.2
+
+The owner can create the first return, delivery and general rules through the UI.
+Operators can search by order, product and customer code, filter tickets by status,
+and keep their edited replies while switching tickets, sections and organizations.
+Edited drafts stay in memory until logout or reload; leaving the page warns about
+unsent edits. They are not written to browser storage.
+
+Replies use optimistic version checks to reject duplicate or stale sends, clear the
+sent draft and supersede unapproved actions. Each return confirmation belongs to
+one proposal, and expired proposals cannot be confirmed in the UI. Dialogs support
+keyboard focus, Tab/Shift+Tab, Escape and focus restoration.
+
+**Windows local demo:** Python 3.11–3.13 and Node.js 22.12+ are required.
+From the repository root:
+
+```powershell
+.\scripts\start_demo.ps1 -Install
+```
+
+Open **http://127.0.0.1:5080**. Subsequent launches can omit `-Install`.
+Use `-Port 5081` if port 5080 is occupied. Dependencies are downloaded during setup;
+the default demo then works without an LLM API key, Docker or model downloads.
+The launcher enables an explicitly local sandbox, creates its SQLite database and
+builds the interface before starting the server. Stop with Ctrl+C.
+
+[Кейс проекта для портфолио](docs/portfolio.md) ·
+[v0.2 validation and limitations](docs/release-v0.2.md)
+
+[Open the public interactive demo](https://55aiai.github.io/supportflow-ai/)
  · [Verified end-to-end run](https://github.com/55AIAI/supportflow-ai/actions/runs/40640423557)
 
 The hosted preview simulates actions in the browser. Run Docker below for the complete
@@ -128,10 +159,14 @@ future extensions, not features claimed by this version.
 
 ## Browser-only visual preview
 
-A separate private Sites preview runs the same React interface with VITE_DEMO_ONLY=1.
+The public GitHub Pages demo runs the same React interface in browser-only mode.
 Its banner explicitly says server actions are simulated. It stores synthetic sandbox
 state in sessionStorage, has no production authorization guarantee and does not run
 the Python policy tests. It is for reviewing the UI; use Docker for the complete system.
+
+The `Publish portfolio demo` workflow builds and deploys the exact tested commit
+after `SupportFlow checks` succeeds on `main`. For a local static build run
+`npm run build:demo` in `frontend`; output is written to `frontend/demo-dist`.
 
 ## Checks
 
@@ -158,6 +193,8 @@ separate environment validation.
 - OpenAPI: /docs. Readiness: /health/ready. Liveness: /health/live.
 - All business routes are under /api/orgs/{organization_id}/...
 - Mutations require X-SupportFlow: 1 and the X-CSRF-Token returned by session/login.
+- Reply bodies require `body` and `expected_version` from the current ticket detail.
+  A stale version returns 409; the UI refreshes the ticket while retaining edited text.
 - SSE ticket updates recheck session and membership while streaming.
 - Listing endpoints return up to 200 records; pagination/search indexing are future work.
 - Login/demo throttling is bounded and process-local. Configure shared limits at the

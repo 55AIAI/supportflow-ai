@@ -51,6 +51,7 @@ class Approval(Strict):
 
 class Reply(Strict):
     body: str = Field(min_length=1, max_length=4000)
+    expected_version: int = Field(ge=1)
 
 
 class KnowledgeInput(Strict):

@@ -4,6 +4,7 @@
 .venv/
 node_modules/
 frontend/dist/
+frontend/demo-dist/
 *.tsbuildinfo
 __pycache__/
 *.py[cod]

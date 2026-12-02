@@ -12,3 +12,13 @@
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
 
 .account-settings label{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;font-size:13px}.account-settings select{width:100%}@media(max-width:800px){.topbar{gap:8px}.topbar .brand{margin-right:auto}.topbar .primary span{display:none}.topbar .primary{width:35px;padding:8px}.topbar .primary svg{width:17px}}
+
+/* Release usability: native dialogs keep keyboard focus inside the active form. */
+.modal{margin:auto;color:inherit;max-width:calc(100vw - 28px)}
+.modal::backdrop{background:#142c4366}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.filters{flex-wrap:wrap;gap:6px}.filters button{padding:6px 10px}
+.draft-note{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:11px;color:var(--muted);margin-top:6px}
+.draft-note .text-button{font-size:11px;padding:4px 0}
+.form-error{border:1px solid #eccaca;border-radius:6px;padding:10px 12px;margin:12px 0;font-size:12px}
+.ticket-row:disabled{opacity:1}

@@ -40,9 +40,11 @@ export async function preview(path:string,method:string,body:any):Promise<any>{
    if(method==='GET')result=scope.knowledge;
    else{
     if(member.role!=='owner')throw new Error('Недостаточно прав');
-    const doc=scope.knowledge.find(d=>d.kind===body.kind);
-    if(!doc||doc.version!==body.expected_version)throw new Error('Правила изменились');
+    let doc=scope.knowledge.find(d=>d.kind===body.kind);
+    if((doc&&doc.version!==body.expected_version)||(!doc&&body.expected_version!=null))throw new Error('Правила изменились');
+    if(!doc){doc={id:id(),kind:body.kind,title:'',body:'',return_days:null,version:0};scope.knowledge.push(doc)}
     Object.assign(doc,body,{version:doc.version+1,body:body.kind==='returns'?`Неиспользованный товар можно вернуть в течение ${body.return_days} дней после доставки.`:body.body});
+    for(const ticket of scope.tickets)if(ticket.proposal?.state==='pending')ticket.proposal.state='superseded';
     event('knowledge.updated');result=doc;
    }
  }else if(resource==='audit')result=scope.audit;
@@ -58,6 +60,7 @@ export async function preview(path:string,method:string,body:any):Promise<any>{
    const ticket=scope.tickets.find(t=>t.id===entity);if(!ticket)throw new Error('Обращение не найдено');
    if(!operation)result=ticket;
    else if(operation==='analyze'){
+    if(ticket.proposal?.state==='pending')ticket.proposal.state='superseded';
     const returns=/возврат|вернуть|return|refund/i.test(ticket.subject+' '+ticket.message);
     const doc=scope.knowledge.find(d=>d.kind===(returns?'returns':'delivery')),order=ticket.order;
     const eligible=returns&&order&&doc&&order.status==='delivered'&&order.return_eligible&&stamp()-(order.delivered_at||0)<=(doc.return_days||0)*86400;
@@ -67,14 +70,21 @@ export async function preview(path:string,method:string,body:any):Promise<any>{
     ticket.draft=eligible?`Здравствуйте! Возврат заказа №${order!.reference} возможен по правилам магазина. ${doc!.body} Оператор проверит условия и подтвердит дальнейшие действия.`:'Здравствуйте! Оператор проверит детали вашего обращения и подготовит дальнейший ответ.';
     if(eligible&&ticket.proposal?.state!=='approved')ticket.proposal={id:id(),fingerprint:'a'.repeat(64),state:'pending',expires_at:stamp()+900,payload:{order_reference:order!.reference,amount_minor:order!.amount_minor,currency:order!.currency}};
     ticket.job={id:id(),state:'completed',error:'',attempts:1};event('analysis.completed');result=ticket.job;
-   }else if(operation==='reply'){ticket.messages.push({id:id(),author:'operator',body:body.body,created_at:stamp()});ticket.status='closed';ticket.version++;event('reply.saved');result=ticket}
+   }else if(operation==='reply'){
+    if(ticket.version!==body.expected_version)throw new Error('Обращение изменилось. Проверьте переписку и повторите отправку');
+    ticket.messages.push({id:id(),author:'operator',body:body.body,created_at:stamp()});ticket.status='closed';ticket.version++;ticket.draft='';
+    if(ticket.proposal?.state==='pending')ticket.proposal.state='superseded';
+    event('reply.saved');result=ticket;
+   }
   }
  }else if(resource==='proposals'){
   const ticket=scope.tickets.find(t=>t.proposal?.id===entity);if(!ticket||!ticket.proposal)throw new Error('Предложение не найдено');
   if(operation==='approve'){
+   if(ticket.proposal.fingerprint!==body.fingerprint)throw new Error('Подтверждение относится к другому предложению');
+   if(ticket.proposal.state!=='approved'&&(ticket.proposal.state!=='pending'||ticket.proposal.expires_at<=stamp()))throw new Error('Предложение устарело. Повторите анализ');
    if(!body.confirmed_unused)throw new Error('Подтвердите проверку товара');
    if(ticket.proposal.state==='pending'){ticket.proposal.state='approved';ticket.version++;ticket.draft=`Здравствуйте! Заявка на возврат заказа №${ticket.order!.reference} создана. Оператор сообщит дальнейшие инструкции.`;event('return.requested')}
-  }else{ticket.proposal.state='rejected';event('proposal.rejected')}
+  }else{if(ticket.proposal.state!=='pending')throw new Error('Предложение уже обработано');ticket.proposal.state='rejected';event('proposal.rejected')}
   result={ok:true};
  }
  if(result===undefined)throw new Error('Операция недоступна в визуальном демо');

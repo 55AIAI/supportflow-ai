@@ -47,7 +47,7 @@ def create_app(settings: Settings, database=None):
             thread.join(30)
         database.close()
 
-    app = FastAPI(title="SupportFlow AI", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="SupportFlow AI", version="0.2.0", lifespan=lifespan)
     app.state.database, app.state.settings = database, settings
     attempts = OrderedDict()
     limiter_lock = threading.Lock()
@@ -268,8 +268,17 @@ def create_app(settings: Settings, database=None):
     def reply(org_id: str, ticket_id: str, body: Reply, user=Depends(current_user), db=Depends(session_db)):
         membership(db, org_id, user.id, write=True)
         ticket = scoped(db, Ticket, ticket_id, org_id, lock=True)
+        if ticket.version != body.expected_version:
+            raise HTTPException(409, "Обращение изменилось. Проверьте переписку и повторите отправку")
         db.add(Message(org_id=org_id, ticket_id=ticket.id, author="operator", body=body.body))
         ticket.version, ticket.updated_at, ticket.status = ticket.version + 1, now(), "closed"
+        ticket.draft = ""
+        for proposal in db.scalars(select(Proposal).where(
+                Proposal.org_id == org_id, Proposal.ticket_id == ticket.id, Proposal.state == "pending")):
+            proposal.state = "superseded"
+        job = db.get(Job, ticket.current_job) if ticket.current_job else None
+        if job and job.state in ("pending", "running"):
+            job.state, job.finished_at = "superseded", now()
         audit(db, org_id, user.id, "reply.saved", ticket.id)
         db.commit()
         return detail(db, ticket, org_id)
@@ -292,6 +301,8 @@ def create_app(settings: Settings, database=None):
                                                      Knowledge.kind == body.kind).with_for_update())
         if document and body.expected_version != document.version:
             raise HTTPException(409, "Правила изменились. Обновите страницу")
+        if document is None and body.expected_version is not None:
+            raise HTTPException(409, "Правила больше не существуют. Обновите страницу")
         if body.kind == "returns" and body.return_days is None:
             raise HTTPException(422, "Укажите срок возврата")
         text_body = return_text(body.return_days) if body.kind == "returns" else body.body
